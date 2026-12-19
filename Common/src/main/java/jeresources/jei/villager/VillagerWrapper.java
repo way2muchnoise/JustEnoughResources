@@ -2,6 +2,7 @@ package jeresources.jei.villager;
 
 import jeresources.entry.AbstractVillagerEntry;
 import jeresources.reference.Resources;
+import jeresources.util.EntityPreviewRendering;
 import jeresources.util.RenderHelper;
 import jeresources.util.TranslationHelper;
 import mezz.jei.api.gui.ingredient.ICraftingGridHelper;
@@ -26,15 +27,7 @@ public class VillagerWrapper implements IRecipeCategoryExtension<AbstractVillage
     @Override
     public void drawInfo(AbstractVillagerEntry recipe, int recipeWidth, int recipeHeight, @NotNull GuiGraphicsExtractor guiGraphics, double mouseX, double mouseY) {
         AbstractVillager villager = recipe.getVillagerEntity();
-        RenderHelper.renderEntity(
-            guiGraphics,
-            7, 43, 66, 122,
-            36,
-            0,
-            (float) (mouseX),
-            (float) (mouseY),
-            villager
-        );
+        EntityPreviewRendering.render(guiGraphics, villager, mouseX, mouseY);
 
         // Draw slots on the background
         int y = VillagerCategory.Y_ITEM_DISTANCE * (6 - recipe.getPossibleLevels(focus).size()) / 2;

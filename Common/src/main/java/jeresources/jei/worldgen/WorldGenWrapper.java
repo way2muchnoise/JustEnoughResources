@@ -110,8 +110,7 @@ public class WorldGenWrapper implements IRecipeCategoryExtension<WorldGenEntry> 
 
     private static double getExactMouseX(final double mouseX) {
         Minecraft mc = Minecraft.getInstance();
-        final int scaledWidth = mc.getWindow().getGuiScaledWidth();
-        final double mouseXExact = mc.mouseHandler.xpos() * scaledWidth / (double) mc.getWindow().getWidth();
+        final double mouseXExact = mc.mouseHandler.getScaledXPos(mc.getWindow());
         final double mouseXFraction = mouseXExact - Math.floor(mouseXExact);
         return mouseX + mouseXFraction;
     }

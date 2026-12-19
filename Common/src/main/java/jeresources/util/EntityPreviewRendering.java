@@ -63,8 +63,8 @@ public final class EntityPreviewRendering {
         PreviewGeometryBounds bounds = frame(entity);
         int hookScale = Math.max(1, Math.round(bounds.scale()));
         IMobRenderHook.RenderInfo info = MobRegistryImpl.applyRenderHooks(new PoseStack(), entity, new IMobRenderHook.RenderInfo(0, 0, hookScale, (float)mouseX, (float)mouseY));
-        float yaw = (float)Math.atan((PREVIEW_CENTER_X - Mth.clamp(info.mouseX, MOUSE_MIN_X, MOUSE_MAX_X)) / MOUSE_DISTANCE_SCALE);
-        float pitch = (float)Math.atan((PREVIEW_CENTER_Y - Mth.clamp(info.mouseY, MOUSE_MIN_Y, MOUSE_MAX_Y)) / MOUSE_DISTANCE_SCALE);
+        float yaw = (float)Math.atan((PREVIEW_CENTER_X - Mth.clampedLerp(info.mouseX, MOUSE_MIN_X, MOUSE_MAX_X)) / MOUSE_DISTANCE_SCALE);
+        float pitch = (float)Math.atan((PREVIEW_CENTER_Y - Mth.clampedLerp(info.mouseY, MOUSE_MIN_Y, MOUSE_MAX_Y)) / MOUSE_DISTANCE_SCALE);
         EntityRenderState state = state(entity, (Util.getMillis() % (ANIMATION_PERIOD_TICKS * MILLIS_PER_TICK)) / (float)MILLIS_PER_TICK, yaw, pitch);
         Quaternionf camera = new Quaternionf().rotateX(pitch * POSE_ROTATION_DEGREES * Mth.DEG_TO_RAD);
         Quaternionf rotation = new Quaternionf().rotateZ(Mth.PI).mul(camera);

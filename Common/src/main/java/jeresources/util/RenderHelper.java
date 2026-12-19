@@ -2,15 +2,10 @@ package jeresources.util;
 
 import com.mojang.blaze3d.vertex.*;
 import com.mojang.math.Axis;
-import jeresources.api.render.IMobRenderHook;
-import jeresources.compatibility.api.MobRegistryImpl;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.navigation.ScreenRectangle;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Quaternionf;
 
@@ -19,20 +14,6 @@ public class RenderHelper {
         xEnd += xBegin == xEnd ? 1 : 0;
         yEnd += yBegin == yEnd ? 1 : 0;
         guiGraphics.fill(xBegin, yBegin, xEnd, yEnd, color);
-    }
-
-    public static void renderEntity(GuiGraphicsExtractor guiGraphics, int x1, int y1, int x2, int y2, int scale, float yOffset, float mouseX, float mouseY, LivingEntity livingEntity) {
-        PoseStack mobPoseStack = new PoseStack();
-        ScreenRectangle screenRectangle = new ScreenRectangle(x1, y1, x2 - x1, y2 - y1).transformAxisAligned(guiGraphics.pose());
-        IMobRenderHook.RenderInfo renderInfo = MobRegistryImpl.applyRenderHooks(mobPoseStack, livingEntity, new IMobRenderHook.RenderInfo(0, 0, scale, mouseX, mouseY));
-        int x = renderInfo.x;
-        int y = renderInfo.y;
-        mobPoseStack.translate(x, y, 0);
-        scale = renderInfo.scale;
-        mouseX = renderInfo.mouseX;
-        mouseY = renderInfo.mouseY;
-        livingEntity.setId(-9999); // TODO can I just do this? or should I have smarter way of setting the ID
-        InventoryScreen.extractEntityInInventoryFollowsMouse(guiGraphics, screenRectangle.left(), screenRectangle.top(), screenRectangle.right(), screenRectangle.bottom(), scale, yOffset, mouseX, mouseY, livingEntity);
     }
 
     public static void renderChest(GuiGraphicsExtractor guiGraphics, float x, float y, float rotate, float scale, float lidAngle) {
@@ -90,7 +71,7 @@ public class RenderHelper {
 
     public static void drawTexturedModalRect(GuiGraphicsExtractor guiGraphics, Identifier resource, int x, int y, int u, int v, int width, int height) {
         guiGraphics.blit(
-                RenderPipelines.GUI_TEXTURED,
+                GuiPipeline.TEXTURED,
                 resource,
                 x,
                 y,
