@@ -2,63 +2,33 @@ package jeresources.entry;
 
 import jeresources.api.drop.LootDrop;
 import jeresources.api.util.ItemHelper;
-import jeresources.api.util.LootFunctionHelper;
-import jeresources.platform.ILootTableHelper;
-import jeresources.platform.Services;
 import jeresources.registry.DungeonRegistry;
-import jeresources.util.LootTableFetcher;
 import jeresources.util.LootTableHelper;
 import mezz.jei.api.recipe.IFocus;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.storage.loot.LootPool;
 import net.minecraft.world.level.storage.loot.LootTable;
-import net.minecraft.world.level.storage.loot.entries.DynamicLoot;
-import net.minecraft.world.level.storage.loot.entries.LootItem;
-import net.minecraft.world.level.storage.loot.entries.SingleEntryContainerBase;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
-import java.util.TreeSet;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public class DungeonEntry {
-    private Set<LootDrop> drops;
+    private List<LootDrop> drops;
     private String name;
     private int maxStacks, minStacks;
 
     public DungeonEntry(String name, LootTable lootTable) {
-        this.drops = new TreeSet<>();
+        this.drops = LootTableHelper.toDrops(lootTable).stream()
+                .filter(drop -> drop.item != null && !drop.item.isEmpty())
+                .sorted(Comparator.comparingDouble(LootDrop::getSortIndex).reversed()
+                        .thenComparing(drop -> drop.item.getDisplayName().getString()))
+                .toList();
         this.name = name;
-        final float[] tmpMinStacks = {0};
-        final float[] tmpMaxStacks = {0};
-        final LootTableFetcher lootTables = LootTableHelper.getLootTableFetcher();
-        handleTable(lootTable, lootTables, tmpMinStacks, tmpMaxStacks);
-        this.minStacks = Mth.floor(tmpMinStacks[0]);
-        this.maxStacks = Mth.floor(tmpMaxStacks[0]);
-    }
-
-    private void handleTable(LootTable lootTable, LootTableFetcher lootTables, float[] tmpMinStacks, float[] tmpMaxStacks) {
-        ILootTableHelper lootTableHelper = Services.PLATFORM.getLootTableHelper();
-        for (LootPool pool : LootTableHelper.getPools(lootTable)) {
-            tmpMinStacks[0] += LootFunctionHelper.getMin(lootTableHelper.getRolls(pool));
-            tmpMaxStacks[0] += LootFunctionHelper.getMax(lootTableHelper.getRolls(pool)) + LootFunctionHelper.getMaxFloat(lootTableHelper.getBonusRolls(pool));
-            final float totalWeight = LootTableHelper.getLootEntries(pool).stream()
-                    .filter(entry -> entry instanceof SingleEntryContainerBase).map(entry -> (SingleEntryContainerBase) entry)
-                    .mapToInt(entry -> entry.weight).sum();
-            LootTableHelper.getLootEntries(pool).stream()
-                    .filter(entry -> entry instanceof LootItem).map(entry -> (LootItem) entry)
-                    .map(entry -> new LootDrop(entry.item.value(), entry.weight / totalWeight, entry.modifier)).forEach(drops::add);
-
-            LootTableHelper.getLootEntries(pool).stream()
-                    .filter(entry -> entry instanceof DynamicLoot).map(entry -> (DynamicLoot) entry)
-                    .map(entry -> lootTables.getLootTable(ResourceKey.create(Registries.LOOT_TABLE, entry.name)))
-                    .forEach(table -> handleTable(table, lootTables, tmpMinStacks, tmpMaxStacks));
-        }
+        LootTableHelper.StackRange range = LootTableHelper.getStackRange(lootTable);
+        this.minStacks = range.min();
+        this.maxStacks = range.max();
     }
 
     public boolean containsItem(ItemStack itemStack) {
@@ -89,7 +59,11 @@ public class DungeonEntry {
     }
 
     public LootDrop getChestDrop(ItemStack ingredient) {
-        return drops.stream().filter(drop -> ItemStack.isSameItem(drop.item, ingredient)).findFirst().orElse(null);
+        return getChestDrops(ingredient).stream().findFirst().orElse(null);
+    }
+
+    public List<LootDrop> getChestDrops(ItemStack ingredient) {
+        return drops.stream().filter(drop -> ItemStack.isSameItemSameComponents(drop.item, ingredient)).toList();
     }
 
     public int amountOfItems(IFocus<ItemStack> focus) {
