@@ -1,6 +1,7 @@
 package jeresources.util;
 
 import jeresources.api.drop.LootDrop;
+import jeresources.api.util.LootFunctionHelper;
 import jeresources.compatibility.CompatBase;
 import jeresources.config.Settings;
 import jeresources.platform.Services;
@@ -15,7 +16,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.loot.BuiltInLootTables;
 import net.minecraft.world.level.storage.loot.LootPool;
 import net.minecraft.world.level.storage.loot.LootTable;
-import net.minecraft.world.level.storage.loot.entries.DynamicLoot;
+import net.minecraft.world.level.storage.loot.entries.EmptyLootItem;
+import net.minecraft.world.level.storage.loot.entries.NestedLootTable;
+import net.minecraft.world.level.storage.loot.functions.LootItemFunction;
 import net.minecraft.world.level.storage.loot.entries.LootItem;
 import net.minecraft.world.level.storage.loot.entries.LootPoolEntryContainer;
 import net.minecraft.world.level.storage.loot.entries.LootPoolSingletonContainer;
@@ -47,29 +50,92 @@ public class LootTableHelper {
 
     public static List<LootDrop> toDrops(LootTable table) {
         List<LootDrop> drops = new ArrayList<>();
-
-        final LootTableFetcher lootTableFetcher = getLootTableFetcher();
-
-        getPools(table).forEach(
-            pool -> {
-                final float totalWeight = getLootEntries(pool).stream()
-                    .filter(entry -> entry instanceof LootPoolSingletonContainer).map(entry -> (LootPoolSingletonContainer) entry)
-                    .mapToInt(entry -> entry.weight).sum();
-                final List<LootItemCondition> poolConditions = getLootConditions(pool);
-                getLootEntries(pool).stream()
-                    .filter(entry -> entry instanceof LootItem).map(entry -> (LootItem) entry)
-                    .map(entry -> new LootDrop(entry.item.value(), entry.weight / totalWeight, entry.conditions, entry.functions))
-                    .map(drop -> drop.addLootConditions(poolConditions))
-                    .forEach(drops::add);
-
-                getLootEntries(pool).stream()
-                    .filter(entry -> entry instanceof DynamicLoot).map(entry -> (DynamicLoot) entry)
-                    .map(entry -> toDrops(lootTableFetcher.getLootTable(ResourceKey.create(Registries.LOOT_TABLE, entry.name)))).forEach(drops::addAll);
-            }
-        );
-
-        drops.removeIf(Objects::isNull);
+        collectDrops(table, getLootTableFetcher(), 1, List.of(), List.of(),
+                Collections.newSetFromMap(new IdentityHashMap<>()), drops);
         return drops;
+    }
+
+    private static void collectDrops(LootTable table, LootTableFetcher fetcher, float chance,
+            List<LootItemCondition> conditions, List<LootItemFunction> functions,
+            Set<LootTable> activeTables, List<LootDrop> drops) {
+        if (!activeTables.add(table)) return;
+        try {
+            for (LootPool pool : getPools(table)) {
+                List<LootPoolEntryContainer> entries = getLootEntries(pool);
+                int totalWeight = entries.stream()
+                        .filter(entry -> entry instanceof LootPoolSingletonContainer)
+                        .map(entry -> (LootPoolSingletonContainer) entry)
+                        .mapToInt(entry -> Math.max(0, entry.weight)).sum();
+                if (totalWeight == 0) continue;
+
+                List<LootItemCondition> poolConditions = combine(conditions, getLootConditions(pool));
+                List<LootItemFunction> poolFunctions = combine(pool.functions, combine(table.functions, functions));
+                for (LootPoolEntryContainer entry : entries) {
+                    if (!(entry instanceof LootPoolSingletonContainer singleton) || singleton.weight <= 0) continue;
+                    float entryChance = chance * singleton.weight / totalWeight;
+                    List<LootItemCondition> entryConditions = combine(poolConditions, singleton.conditions);
+                    List<LootItemFunction> entryFunctions = combine(singleton.functions, poolFunctions);
+                    if (singleton instanceof LootItem item) {
+                        drops.add(new LootDrop(item.item.value(), entryChance, entryConditions, entryFunctions));
+                    } else if (singleton instanceof NestedLootTable nested) {
+                        collectDrops(resolveNested(nested, fetcher), fetcher, entryChance,
+                                entryConditions, entryFunctions, activeTables, drops);
+                    }
+                }
+            }
+        } finally {
+            activeTables.remove(table);
+        }
+    }
+
+    private static LootTable resolveNested(NestedLootTable nested, LootTableFetcher fetcher) {
+        return nested.contents.map(fetcher::getLootTable, table -> table);
+    }
+
+    private static <T> List<T> combine(List<T> first, List<T> second) {
+        List<T> combined = new ArrayList<>(first);
+        combined.addAll(second);
+        return combined;
+    }
+
+    public record StackRange(int min, int max) {}
+
+    public static StackRange getStackRange(LootTable table) {
+        return getStackRange(table, getLootTableFetcher(), Collections.newSetFromMap(new IdentityHashMap<>()));
+    }
+
+    private static StackRange getStackRange(LootTable table, LootTableFetcher fetcher, Set<LootTable> activeTables) {
+        if (!activeTables.add(table)) return new StackRange(0, 0);
+        int min = 0;
+        int max = 0;
+        try {
+            for (LootPool pool : getPools(table)) {
+                int minPerRoll = Integer.MAX_VALUE;
+                int maxPerRoll = 0;
+                boolean unconditional = false;
+                for (LootPoolEntryContainer entry : getLootEntries(pool)) {
+                    if (entry instanceof LootPoolSingletonContainer singleton && singleton.weight <= 0) continue;
+                    StackRange range;
+                    if (entry instanceof EmptyLootItem) {
+                        range = new StackRange(0, 0);
+                    } else if (entry instanceof NestedLootTable nested) {
+                        range = getStackRange(resolveNested(nested, fetcher), fetcher, activeTables);
+                    } else {
+                        range = new StackRange(1, 1);
+                    }
+                    minPerRoll = Math.min(minPerRoll, range.min());
+                    maxPerRoll = Math.max(maxPerRoll, range.max());
+                    unconditional |= entry.conditions.isEmpty();
+                }
+                if (!unconditional || !getLootConditions(pool).isEmpty()) minPerRoll = 0;
+                min += minPerRoll * LootFunctionHelper.getMin(Services.PLATFORM.getLootTableHelper().getRolls(pool));
+                max += maxPerRoll * (LootFunctionHelper.getMax(Services.PLATFORM.getLootTableHelper().getRolls(pool))
+                        + LootFunctionHelper.getMax(Services.PLATFORM.getLootTableHelper().getBonusRolls(pool)));
+            }
+        } finally {
+            activeTables.remove(table);
+        }
+        return new StackRange(min, max);
     }
 
     public static List<LootDrop> toDrops(ResourceKey<LootTable> lootTableKey) {
