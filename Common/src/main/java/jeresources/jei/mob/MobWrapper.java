@@ -1,5 +1,6 @@
 package jeresources.jei.mob;
 
+import jeresources.api.drop.LootDrop;
 import jeresources.api.render.IMobPreviewHook;
 import jeresources.api.render.MobSpawnInfo;
 import jeresources.compatibility.api.MobRegistryImpl;
@@ -22,9 +23,7 @@ import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 public class MobWrapper implements IRecipeCategoryExtension<MobEntry> {
@@ -32,20 +31,21 @@ public class MobWrapper implements IRecipeCategoryExtension<MobEntry> {
 
     @Override
     public void drawInfo(MobEntry recipe, int recipeWidth, int recipeHeight, @NotNull GuiGraphicsExtractor guiGraphics, double mouseX, double mouseY) {
-        drawInfo(recipe, Map.of(), guiGraphics, mouseX, mouseY);
+        drawInfo(recipe, List.of(), guiGraphics, mouseX, mouseY);
     }
 
     public void drawInfo(MobEntry recipe, IRecipeSlotsView slots, int recipeWidth, int recipeHeight, @NotNull GuiGraphicsExtractor guiGraphics, double mouseX, double mouseY) {
-        Map<Integer, ItemStack> displayedDrops = new LinkedHashMap<>();
-        for (int index = 0; index < recipe.getDrops().size(); index++) {
+        List<IMobPreviewHook.DisplayedDrop> displayedDrops = new ArrayList<>();
+        List<LootDrop> drops = recipe.getDrops();
+        for (int index = 0; index < drops.size(); index++) {
             int slot = index;
             slots.findSlotByName(Integer.toString(index)).flatMap(view -> view.getDisplayedItemStack())
-                    .ifPresent(stack -> displayedDrops.put(slot, stack.copy()));
+                    .ifPresent(stack -> displayedDrops.add(new IMobPreviewHook.DisplayedDrop(slot, drops.get(slot), stack)));
         }
         drawInfo(recipe, displayedDrops, guiGraphics, mouseX, mouseY);
     }
 
-    private void drawInfo(MobEntry recipe, Map<Integer, ItemStack> displayedDrops, GuiGraphicsExtractor guiGraphics, double mouseX, double mouseY) {
+    private void drawInfo(MobEntry recipe, List<IMobPreviewHook.DisplayedDrop> displayedDrops, GuiGraphicsExtractor guiGraphics, double mouseX, double mouseY) {
         LivingEntity entity = recipe.getEntity();
         if (entity != null) {
             IMobPreviewHook.Context context = new IMobPreviewHook.Context(guiGraphics, entity, displayedDrops, mouseX, mouseY);
