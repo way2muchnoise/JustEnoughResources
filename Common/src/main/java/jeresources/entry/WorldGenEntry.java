@@ -95,37 +95,14 @@ public class WorldGenEntry {
     }
 
     private void calcChances() {
-        chances = new float[256 + 64];
-        minY = 256 + 64;
-        maxY = 0;
-        int i = -1;
-        for (float chance : this.distribution.getDistribution()) {
-            if (++i == chances.length) break;
-            chances[i] += chance;
-            if (chances[i] > 0) {
-                if (minY > i)
-                    minY = i;
-                if (i > maxY)
-                    maxY = i;
-            }
-        }
-        if (minY == 256 + 64) minY = 0;
-        if (maxY == 0) maxY = 255 + 64;
-
-        if (minY < 128 + 32)
-            minY = 0;
-        else
-            minY = 128 + 32;
-
-        if (maxY <= 127 + 32)
-            maxY = 127 + 32;
-        else
-            maxY = 255 + 32;
-        minY -= 64;
+        minY = distribution.getMinY();
+        float[] values = distribution.getDistribution();
+        chances = values.length == 0 ? new float[1] : values.clone();
+        maxY = minY + chances.length - 1;
     }
 
     public float[] getChances() {
-        return Arrays.copyOfRange(chances, minY + 64, maxY + 1 + 64);
+        return chances.clone();
     }
 
     public int getMinY() {
@@ -183,7 +160,7 @@ public class WorldGenEntry {
         for (float chance : this.chances) {
             sum += chance;
         }
-        return Math.round(sum * chances.length * 100) / 100F;
+        return Math.round(sum * 16 * 16 * 100) / 100F;
     }
 
     @Override
