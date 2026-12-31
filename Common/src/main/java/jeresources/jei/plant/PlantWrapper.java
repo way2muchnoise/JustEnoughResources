@@ -1,5 +1,7 @@
 package jeresources.jei.plant;
 
+import jeresources.api.render.IPlantPreviewRenderer;
+import jeresources.api.render.PlantPreview;
 import jeresources.compatibility.CompatBase;
 import jeresources.entry.PlantEntry;
 import jeresources.util.PlantHelper;
@@ -7,6 +9,7 @@ import jeresources.util.RenderHelper;
 import mezz.jei.api.recipe.category.extensions.IRecipeCategoryExtension;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -16,8 +19,24 @@ import org.jetbrains.annotations.NotNull;
 public class PlantWrapper implements IRecipeCategoryExtension<PlantEntry> {
     @Override
     public void drawInfo(PlantEntry recipe, int recipeWidth, int recipeHeight, @NotNull GuiGraphics guiGraphics, double mouseX, double mouseY) {
-        RenderHelper.renderBlock(guiGraphics, getFarmland(recipe), 30, 30, -10, 20F, 20F);
-        RenderHelper.renderBlock(guiGraphics, getBlockState(recipe), 30, 12, 10, 20F, 20F);
+        PlantPreview preview = recipe.getPreview();
+        ItemStack item = recipe.getPlantItemStack().copy();
+        BlockState plant = getBlockState(recipe);
+        BlockState support = getFarmland(recipe);
+        boolean hanging = preview.supportPosition() == PlantPreview.SupportPosition.ABOVE;
+        int supportY = hanging ? 10 : 30;
+        int plantY = hanging ? 30 : 12;
+        Integer tint = preview.tint() == null ? null : preview.tint().applyAsInt(item);
+        Runnable renderDefault = () -> {
+            RenderHelper.renderBlock(guiGraphics, support, 30, supportY, -10, 20F, 20F);
+            RenderHelper.renderBlock(guiGraphics, plant, 30, plantY, 10, 20F, 20F, tint);
+        };
+        if (preview.renderer() == null) {
+            renderDefault.run();
+        } else {
+            IPlantPreviewRenderer.Context context = new IPlantPreviewRenderer.Context(guiGraphics, item, plant, support, 30, plantY, supportY, tint, mouseX, mouseY);
+            preview.renderer().render(context, renderDefault);
+        }
     }
 
     private BlockState state;
