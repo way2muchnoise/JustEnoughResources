@@ -30,10 +30,10 @@ public class WorldGenWrapper implements IRecipeCategoryExtension<WorldGenEntry> 
             if (d > max) max = d;
         double xPrev = X_OFFSET;
         double yPrev = Y_OFFSET;
-        double space = X_AXIS_SIZE / ((array.length - 1) * 1D);
+        double space = (double) X_AXIS_SIZE / Math.max(1, array.length - 1);
         for (int i = 0; i < array.length; i++) {
             double value = array[i];
-            double y = Y_OFFSET - ((value / max) * Y_AXIS_SIZE);
+            double y = max == 0 ? Y_OFFSET : Y_OFFSET - ((value / max) * Y_AXIS_SIZE);
             if (i > 0) // Only draw a line after the first element (cannot draw line with only one point)
             {
                 double x = xPrev + space;
@@ -56,7 +56,7 @@ public class WorldGenWrapper implements IRecipeCategoryExtension<WorldGenEntry> 
         final String minPercent = "0%";
         final int minPercentWidth = Font.small.getStringWidth(minPercent);
         builder.addText(FormattedText.of(minPercent), 100, 100).setPosition(xPercents - minPercentWidth, yPercents);
-        final String maxPercent = String.format("%.2f", max * 100) + "%";
+        final String maxPercent = formatPercent(max * 100);
         final int maxPercentWidth = Font.small.getStringWidth(maxPercent);
         builder.addText(FormattedText.of(maxPercent), 100, 100).setPosition(xPercents - maxPercentWidth, yPercents - Y_AXIS_SIZE);
 
@@ -97,15 +97,21 @@ public class WorldGenWrapper implements IRecipeCategoryExtension<WorldGenEntry> 
     private void setLineTooltip(ITooltipBuilder tooltip, WorldGenEntry recipe, double mouseX) {
         final double exactMouseX = getExactMouseX(mouseX);
         final float[] chances = recipe.getChances();
-        final double space = X_AXIS_SIZE / (chances.length * 1D);
-        // Calculate the hovered over y value
-        final int index = (int) ((exactMouseX - X_OFFSET + 1) / space);
+        final double fraction = (exactMouseX - X_OFFSET) / X_AXIS_SIZE;
+        final int index = Math.max(0, Math.min(chances.length - 1,
+                (int) Math.round(fraction * (chances.length - 1))));
         final int yValue = index + recipe.getMinY();
         if (index >= 0 && index < chances.length) {
             float chance = chances[index] * 100;
-            String percent = chance > 0.01f || chance == 0 ? String.format(" (%.2f%%)", chance) : " <0.01%";
+            String percent = " (" + formatPercent(chance) + ")";
             tooltip.add(Component.literal("Y: " + yValue + percent));
         }
+    }
+
+    private static String formatPercent(double percent) {
+        return percent > 0 && percent < 0.01
+                ? "<" + String.format("%.2f%%", 0.01)
+                : String.format("%.2f%%", percent);
     }
 
     private static double getExactMouseX(final double mouseX) {
@@ -118,7 +124,7 @@ public class WorldGenWrapper implements IRecipeCategoryExtension<WorldGenEntry> 
 
     private boolean onGraph(double mouseX, double mouseY) {
         return mouseX >= X_OFFSET - 1
-            && mouseX < X_OFFSET + X_AXIS_SIZE
+            && mouseX <= X_OFFSET + X_AXIS_SIZE
             && mouseY >= Y_OFFSET - Y_AXIS_SIZE - 1
             && mouseY < Y_OFFSET;
     }

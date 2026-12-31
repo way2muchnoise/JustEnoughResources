@@ -5,13 +5,17 @@ import java.util.Set;
 import java.util.TreeSet;
 
 public class DistributionHelpers {
+    public static final int MIN_Y = -64;
+    public static final int MAX_Y = 319;
+    public static final int WORLD_HEIGHT = MAX_Y - MIN_Y + 1;
+    private static final int CHUNK_AREA = 16 * 16;
     public static final float PI = 3.14159265359F;
 
     /**
      * @param midY      the top, middle of the triangle
      * @param range     length of the sides
      * @param maxChance chance at the top
-     * @return an array of 320 floats in triangular distribution
+     * @return an array covering Y=-64 through 319 in triangular distribution
      */
     public static float[] getTriangularDistribution(int midY, int range, float maxChance) {
         return getTriangularDistribution(midY - range, range, range, maxChance);
@@ -23,11 +27,11 @@ public class DistributionHelpers {
         for (int i = 0; i < rand1; i++)
             for (int j = 0; j < rand2; j++)
                 triangle[i + j] += modChance;
-        float[] result = new float[256 + 64];
+        float[] result = new float[WORLD_HEIGHT];
         for (int i = 0; i < triangle.length; i++) {
-            int mapToPos = i + minY + 64;
+            int mapToPos = i + minY - MIN_Y;
             if (mapToPos < 0) continue;
-            if (mapToPos == result.length) break;
+            if (mapToPos >= result.length) break;
             result[mapToPos] = triangle[i];
         }
         return result;
@@ -37,11 +41,11 @@ public class DistributionHelpers {
      * @param minY   first occurrence
      * @param maxY   last occurrence
      * @param chance the chance
-     * @return an array of 320 floats in square distribution
+     * @return an array covering Y=-64 through 319 in square distribution
      */
     public static float[] getSquareDistribution(int minY, int maxY, float chance) {
-        float[] result = new float[256 + 64];
-        for (int i = minY + 64; i <= maxY + 64; i++)
+        float[] result = new float[WORLD_HEIGHT];
+        for (int i = Math.max(minY, MIN_Y) - MIN_Y; i <= Math.min(maxY, MAX_Y) - MIN_Y; i++)
             result[i] = chance;
         return result;
     }
@@ -52,20 +56,23 @@ public class DistributionHelpers {
      * @param maxY   start of the ramp down
      * @param max0   end of ramp down
      * @param chance the chance at the top
-     * @return an array of 320 floats in square distribution
+     * @return an array covering Y=-64 through 319 in square distribution
      */
     public static float[] getRoundedSquareDistribution(int min0, int minY, int maxY, int max0, float chance) {
-        float[] result = new float[256 + 64];
-        addDistribution(result, getRampDistribution(min0, minY, chance), min0 + 64);
+        float[] result = new float[WORLD_HEIGHT];
+        // The plateau includes both endpoints; the ramps only cover levels outside it.
+        for (int y = Math.max(min0, MIN_Y); y < Math.min(minY, MAX_Y + 1); y++)
+            result[y - MIN_Y] = chance * (y - min0) / (minY - min0);
         addDistribution(result, getSquareDistribution(minY, maxY, chance));
-        addDistribution(result, getRampDistribution(max0, maxY, chance), maxY + 64);
+        for (int y = Math.max(maxY + 1, MIN_Y); y <= Math.min(max0, MAX_Y); y++)
+            result[y - MIN_Y] = chance * (max0 - y) / (max0 - maxY);
         return result;
     }
 
     public static float[] getUnderwaterDistribution(float chance) {
         float[] result = getTriangularDistribution(47, 8, chance / 7);
-        addDistribution(result, getRampDistribution(57, 62, chance), 57);
-        result[62] = chance;
+        addDistribution(result, getRampDistribution(57, 62, chance), 57 - MIN_Y);
+        result[62 - MIN_Y] = chance;
         addDistribution(result, getTriangularDistribution(55, 4, chance / 3));
         return result;
     }
@@ -91,13 +98,13 @@ public class DistributionHelpers {
     }
 
     public static float[] getRampDistribution(int minY, int maxY, float maxChance) {
-        return getRampDistribution(minY + 64, maxY + 64, 0, maxChance);
+        return getRampDistribution(minY, maxY, 0, maxChance);
     }
 
     public static float[] getOverworldSurfaceDistribution(int oreDiameter) {
-        float[] result = new float[256 + 64];
+        float[] result = new float[WORLD_HEIGHT];
         float[] triangularDist = getOverworldSurface();
-        float chance = (float) oreDiameter / 320F;
+        float chance = (float) oreDiameter / WORLD_HEIGHT;
         for (int i = 0; i < result.length - oreDiameter; i++) {
             if (i == triangularDist.length) break;
             if (triangularDist[i] == 0) continue;
@@ -121,7 +128,13 @@ public class DistributionHelpers {
     }
 
     public static DistributionBase addDistribution(DistributionBase base, DistributionBase add) {
-        return new DistributionCustom(addDistribution(base.getDistribution(), add.getDistribution()));
+        int minY = Math.min(base.getMinY(), add.getMinY());
+        int maxY = Math.max(base.getMinY() + base.getDistribution().length,
+                add.getMinY() + add.getDistribution().length);
+        float[] result = new float[maxY - minY];
+        addDistribution(result, base.getDistribution(), base.getMinY() - minY);
+        addDistribution(result, add.getDistribution(), add.getMinY() - minY);
+        return new DistributionCustom(minY, result);
     }
 
     /**
@@ -131,9 +144,8 @@ public class DistributionHelpers {
      * @return the sum of both distributions
      */
     public static float[] addDistribution(float[] base, float[] add, int offset) {
-        int addCount = 0;
-        for (int i = offset; i < Math.min(base.length, add.length + offset); i++)
-            base[i] += add[addCount++];
+        for (int i = Math.max(0, offset); i < Math.min(base.length, add.length + offset); i++)
+            base[i] += add[i - offset];
         return base;
     }
 
@@ -228,30 +240,32 @@ public class DistributionHelpers {
      * @return the chance that a block appears within the specified Y boundaries
      */
     public static float calculateChance(int veinCount, int veinSize, int minY, int maxY) {
-        return ((float) veinCount * veinSize) / ((maxY - minY + 1) * (256+64));
+        return ((float) veinCount * veinSize) / ((maxY - minY + 1) * CHUNK_AREA);
     }
 
     public static float[] getDistributionFromPoints(OrePoint... points) {
-        Set<OrePoint> set = new TreeSet<>();
-        Collections.addAll(set, points);
-        points = set.toArray(new OrePoint[set.size()]);
-        float[] array = new float[256 + 64];
-        addDistribution(array, getRampDistribution(0, points[0].level, points[0].chance));
-        for (int i = 1; i < points.length; i++) {
-            OrePoint min, max;
-            if (points[i - 1].chance <= points[i].chance) {
-                min = points[i - 1];
-                max = points[i];
-            } else {
-                max = points[i - 1];
-                min = points[i];
-            }
-            float[] ramp = getRampDistribution(min.level, max.level, min.chance, max.chance);
-            addDistribution(array, ramp, points[i - 1].level);
-            array[points[i - 1].level] = points[i - 1].chance;
-            array[points[i].level] = points[i].chance;
+        return getDistributionFromPoints(WORLD_HEIGHT, points);
+    }
+
+    /**
+     * @param height the number of levels in the distribution
+     * @param points the sampled chances, indexed relative to the minimum Y
+     * @return the distribution with linearly interpolated chances between points
+     */
+    public static float[] getDistributionFromPoints(int height, OrePoint... points) {
+        float[] result = new float[height];
+        Set<OrePoint> sorted = new TreeSet<>();
+        Collections.addAll(sorted, points);
+        OrePoint previous = new OrePoint(0, 0);
+        for (OrePoint point : sorted) {
+            if (point.level < 0 || point.level >= height) continue;
+            int range = point.level - previous.level;
+            for (int i = 0; i < range; i++)
+                result[previous.level + i] = previous.chance + (point.chance - previous.chance) * i / range;
+            result[point.level] = point.chance;
+            previous = point;
         }
-        return array;
+        return result;
     }
 
     public static class OrePoint implements Comparable<OrePoint> {
