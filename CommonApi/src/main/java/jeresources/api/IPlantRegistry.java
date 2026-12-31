@@ -1,6 +1,7 @@
 package jeresources.api;
 
 import jeresources.api.drop.PlantDrop;
+import jeresources.api.render.PlantPreview;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.BushBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -32,6 +33,19 @@ public interface IPlantRegistry {
 
     <T extends BushBlock> void registerWithSoil (T plant, Property<?> ageProperty, BlockState soil, PlantDrop ... drops);
     <T extends BushBlock> void registerWithSoil (T plant, BlockState soil, PlantDrop ... drops);
+
+    /**
+     * Registers a plant with custom preview settings.
+     * @param stack the exact source item including components
+     * @param plantState the initial plant block state
+     * @param ageProperty the optional property used to animate its growth
+     * @param support the supporting block state
+     * @param preview the preview settings
+     * @param drops the harvest entries
+     */
+    default void registerPreview(ItemStack stack, BlockState plantState, Property<?> ageProperty, BlockState support, PlantPreview preview, PlantDrop... drops) {
+        registerWithSoil(stack, plantState, ageProperty, support, drops);
+    }
 
     void registerDrops(@NotNull ItemStack itemStack, PlantDrop... drops);
 }
