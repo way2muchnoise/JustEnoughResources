@@ -14,3 +14,7 @@ accessible method net/minecraft/world/level/storage/loot/LootContext <init> (Lne
 accessible field net/minecraft/world/entity/Mob xpReward I
 accessible method net/minecraft/world/level/block/state/BlockBehaviour getCloneItemStack (Lnet/minecraft/world/level/LevelReader;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Z)Lnet/minecraft/world/item/ItemStack;
 accessible field net/minecraft/world/level/Level random Lnet/minecraft/util/RandomSource;
+accessible field net/minecraft/world/level/storage/loot/entries/NestedLootTable value Lnet/minecraft/core/HolderSet;
+accessible field net/minecraft/world/level/storage/loot/entries/ExpandableContainerBase expand Z
+accessible field net/minecraft/world/level/storage/loot/LootPool modifier Ljava/util/Optional;
+accessible field net/minecraft/world/level/storage/loot/LootTable modifier Ljava/util/Optional;

@@ -1,9 +1,11 @@
 package jeresources.util;
 
 import jeresources.api.drop.LootDrop;
+import jeresources.api.util.LootFunctionHelper;
 import jeresources.compatibility.CompatBase;
 import jeresources.config.Settings;
 import jeresources.platform.Services;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -16,10 +18,12 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.loot.BuiltInLootTables;
 import net.minecraft.world.level.storage.loot.LootPool;
 import net.minecraft.world.level.storage.loot.LootTable;
-import net.minecraft.world.level.storage.loot.entries.DynamicLoot;
+import net.minecraft.world.level.storage.loot.entries.EmptyLootItem;
+import net.minecraft.world.level.storage.loot.entries.NestedLootTable;
+import net.minecraft.world.level.storage.loot.functions.LootItemFunction;
 import net.minecraft.world.level.storage.loot.entries.LootItem;
 import net.minecraft.world.level.storage.loot.entries.LootPoolEntryContainer;
-import net.minecraft.world.level.storage.loot.entries.SingleEntryContainerBase;
+import net.minecraft.world.level.storage.loot.entries.UniformContainerBase;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 
 import java.util.*;
@@ -48,29 +52,111 @@ public class LootTableHelper {
 
     public static List<LootDrop> toDrops(LootTable table) {
         List<LootDrop> drops = new ArrayList<>();
-
-        final LootTableFetcher lootTableFetcher = getLootTableFetcher();
-
-        getPools(table).forEach(
-            pool -> {
-                final float totalWeight = getLootEntries(pool).stream()
-                    .filter(entry -> entry instanceof SingleEntryContainerBase).map(entry -> (SingleEntryContainerBase) entry)
-                    .mapToInt(entry -> entry.weight).sum();
-                final List<LootItemCondition> poolConditions = getLootConditions(pool);
-                getLootEntries(pool).stream()
-                    .filter(entry -> entry instanceof LootItem).map(entry -> (LootItem) entry)
-                    .map(entry -> new LootDrop(entry.item.value(), entry.weight / totalWeight, entry.condition, entry.modifier))
-                    .map(drop -> drop.addLootConditions(poolConditions))
-                    .forEach(drops::add);
-
-                getLootEntries(pool).stream()
-                    .filter(entry -> entry instanceof DynamicLoot).map(entry -> (DynamicLoot) entry)
-                    .map(entry -> toDrops(lootTableFetcher.getLootTable(ResourceKey.create(Registries.LOOT_TABLE, entry.name)))).forEach(drops::addAll);
-            }
-        );
-
-        drops.removeIf(Objects::isNull);
+        collectDrops(table, 1, List.of(), List.of(),
+                Collections.newSetFromMap(new IdentityHashMap<>()), drops);
         return drops;
+    }
+
+    private static void collectDrops(LootTable table, float chance,
+            List<LootItemCondition> conditions, List<LootItemFunction> functions,
+            Set<LootTable> activeTables, List<LootDrop> drops) {
+        if (!activeTables.add(table)) return;
+        try {
+            for (LootPool pool : getPools(table)) {
+                List<LootPoolEntryContainer> entries = getLootEntries(pool);
+                int totalWeight = entries.stream().mapToInt(LootTableHelper::expandedWeight).sum();
+                if (totalWeight == 0) continue;
+
+                List<LootItemCondition> poolConditions = combine(conditions, getLootConditions(pool));
+                List<LootItemFunction> poolFunctions = combine(values(pool.modifier), combine(values(table.modifier), functions));
+                for (LootPoolEntryContainer entry : entries) {
+                    if (!(entry instanceof UniformContainerBase uniform) || uniform.weight <= 0) continue;
+                    float entryChance = chance * uniform.weight / totalWeight;
+                    List<LootItemCondition> entryConditions = combine(poolConditions, values(entry.condition));
+                    List<LootItemFunction> entryFunctions = combine(values(entry.modifier), poolFunctions);
+                    if (entry instanceof LootItem item) {
+                        drops.add(new LootDrop(item.item.value(), entryChance, entryConditions, entryFunctions));
+                    } else if (entry instanceof NestedLootTable nested) {
+                        for (Holder<LootTable> holder : nested.value) {
+                            collectDrops(holder.value(), entryChance, entryConditions, entryFunctions, activeTables, drops);
+                        }
+                    }
+                }
+            }
+        } finally {
+            activeTables.remove(table);
+        }
+    }
+
+    private static int expandedWeight(LootPoolEntryContainer entry) {
+        if (!(entry instanceof UniformContainerBase uniform)) return 0;
+        int weight = Math.max(0, uniform.weight);
+        if (entry instanceof NestedLootTable nested)
+            return nested.expand ? weight * nested.value.size() : weight;
+        return weight;
+    }
+
+    private static <T> List<T> values(Optional<Holder<T>> holder) {
+        return holder.map(Holder::value).map(List::of).orElseGet(List::of);
+    }
+
+    private static <T> List<T> combine(List<T> first, List<T> second) {
+        List<T> combined = new ArrayList<>(first);
+        combined.addAll(second);
+        return combined;
+    }
+
+    public record StackRange(int min, int max) {}
+
+    public static StackRange getStackRange(LootTable table) {
+        return getStackRange(table, Collections.newSetFromMap(new IdentityHashMap<>()));
+    }
+
+    private static StackRange getStackRange(LootTable table, Set<LootTable> activeTables) {
+        if (!activeTables.add(table)) return new StackRange(0, 0);
+        int min = 0;
+        int max = 0;
+        try {
+            for (LootPool pool : getPools(table)) {
+                int minPerRoll = Integer.MAX_VALUE;
+                int maxPerRoll = 0;
+                boolean unconditional = false;
+                for (LootPoolEntryContainer entry : getLootEntries(pool)) {
+                    if (entry instanceof UniformContainerBase && expandedWeight(entry) == 0) continue;
+                    StackRange range;
+                    if (entry instanceof EmptyLootItem) {
+                        range = new StackRange(0, 0);
+                    } else if (entry instanceof NestedLootTable nested) {
+                        range = getNestedStackRange(nested, activeTables);
+                    } else {
+                        range = new StackRange(1, 1);
+                    }
+                    minPerRoll = Math.min(minPerRoll, range.min());
+                    maxPerRoll = Math.max(maxPerRoll, range.max());
+                    unconditional |= entry.condition.isEmpty();
+                }
+                if (!unconditional || !getLootConditions(pool).isEmpty()) minPerRoll = 0;
+                min += minPerRoll * LootFunctionHelper.getMin(Services.PLATFORM.getLootTableHelper().getRolls(pool));
+                int maxRolls = LootFunctionHelper.getMax(Services.PLATFORM.getLootTableHelper().getRolls(pool))
+                        + (int) Math.floor(LootFunctionHelper.getMaxFloat(Services.PLATFORM.getLootTableHelper().getBonusRolls(pool)));
+                max += maxPerRoll * maxRolls;
+            }
+        } finally {
+            activeTables.remove(table);
+        }
+        return new StackRange(min, max);
+    }
+
+    private static StackRange getNestedStackRange(NestedLootTable nested, Set<LootTable> activeTables) {
+        if (nested.value.size() == 0) return new StackRange(0, 0);
+        int min = nested.expand ? Integer.MAX_VALUE : 0;
+        int max = 0;
+        for (Holder<LootTable> holder : nested.value) {
+            StackRange range = getStackRange(holder.value(), activeTables);
+            min = nested.expand ? Math.min(min, range.min()) : min + range.min();
+            max = nested.expand ? Math.max(max, range.max()) : max + range.max();
+        }
+        return new StackRange(min, max);
     }
 
     public static List<LootDrop> toDrops(ResourceKey<LootTable> lootTableKey) {
