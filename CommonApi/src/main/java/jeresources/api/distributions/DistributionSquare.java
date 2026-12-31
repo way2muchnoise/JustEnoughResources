@@ -9,7 +9,7 @@ public class DistributionSquare extends DistributionBase {
      * @param chance chance for the distribution
      */
     public DistributionSquare(int minY, int maxY, float chance) {
-        super(DistributionHelpers.getSquareDistribution(Math.max(minY, -64), Math.min(maxY, 255), chance));
+        super(DistributionHelpers.getSquareDistribution(minY, maxY, chance));
         this.bestHeight = (minY + maxY) / 2;
     }
 
@@ -23,8 +23,12 @@ public class DistributionSquare extends DistributionBase {
      * @param chance the chance at the top
      */
     public DistributionSquare(int min0, int minY, int maxY, int max0, float chance) {
-        super(DistributionHelpers.getRoundedSquareDistribution(Math.max(min0, -64), Math.max(minY, -64), Math.min(maxY, 255), Math.min(max0, 255), chance));
-        this.bestHeight = DistributionHelpers.calculateMeanLevel(this.getDistribution(), (minY + maxY) / 2);
+        this(DistributionHelpers.getRoundedSquareDistribution(min0, minY, maxY, max0, chance), (minY + maxY) / 2);
+    }
+
+    private DistributionSquare(float[] distribution, int midpoint) {
+        super(distribution);
+        this.bestHeight = DistributionHelpers.MIN_Y + DistributionHelpers.calculateMeanLevel(distribution, midpoint);
     }
 
     /**

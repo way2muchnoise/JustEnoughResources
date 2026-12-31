@@ -78,7 +78,11 @@ public class WorldGenAdapter {
                     if (split.length == 2)
                         points.add(new DistributionHelpers.OrePoint(Integer.parseInt(split[0]), Float.parseFloat(split[1])));
                 }
-                DistributionBase distribution = new DistributionCustom(DistributionHelpers.getDistributionFromPoints(points.toArray(new DistributionHelpers.OrePoint[points.size()])));
+                int minY = obj.has("min_y") ? obj.get("min_y").getAsInt() : DistributionHelpers.MIN_Y;
+                int height = obj.has("height") ? obj.get("height").getAsInt() : DistributionHelpers.WORLD_HEIGHT;
+                if (height <= 0) continue;
+                float[] chances = DistributionHelpers.getDistributionFromPoints(height, points.toArray(new DistributionHelpers.OrePoint[0]));
+                DistributionBase distribution = new DistributionCustom(minY, chances);
 
                 JsonElement dropsListElement = obj.get("dropsList");
                 List<LootDrop> dropList = new LinkedList<>();
