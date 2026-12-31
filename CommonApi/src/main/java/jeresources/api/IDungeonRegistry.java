@@ -1,6 +1,7 @@
 package jeresources.api;
 
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.loot.LootTable;
 import org.jetbrains.annotations.NotNull;
 
@@ -25,4 +26,24 @@ public interface IDungeonRegistry {
      * @param lootTable the actual {@link LootTable}
      */
     void registerChest(@NotNull String category, @NotNull LootTable lootTable);
+
+    /**
+     * Registers loot from a visible, searchable source container.
+     * @param category the category or its localization key
+     * @param container the exact source item, including its components
+     * @param tableLocation the loot table to resolve when recipes are registered
+     */
+    default void registerContainer(@NotNull String category, @NotNull ItemStack container, @NotNull ResourceKey<LootTable> tableLocation) {
+        registerChest(category, tableLocation);
+    }
+
+    /**
+     * Registers loot from a visible, searchable source container.
+     * @param category the category or its localization key
+     * @param container the exact source item, including its components
+     * @param lootTable the loot table
+     */
+    default void registerContainer(@NotNull String category, @NotNull ItemStack container, @NotNull LootTable lootTable) {
+        registerChest(category, lootTable);
+    }
 }
