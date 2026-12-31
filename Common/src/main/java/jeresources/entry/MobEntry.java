@@ -8,7 +8,6 @@ import jeresources.util.LootTableHelper;
 import jeresources.util.MobHelper;
 import jeresources.util.TranslationHelper;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.loot.LootTable;
 import org.jetbrains.annotations.Nullable;
@@ -24,43 +23,42 @@ public class MobEntry {
         return Arrays.stream(biomes).distinct().toList();
     }
 
-    private static List<LootDrop> distinctDrops(LootDrop... drops) {
-        return distinctDrops(Arrays.stream(drops));
+    private static List<LootDrop> validDrops(LootDrop... drops) {
+        return validDrops(Arrays.stream(drops));
     }
 
-    private static List<LootDrop> distinctDrops(Stream<LootDrop> dropsStream) {
-        Set<Item> seen =  Collections.newSetFromMap(new IdentityHashMap<>());
+    private static List<LootDrop> validDrops(Stream<LootDrop> dropsStream) {
         return dropsStream
-                .filter(drop -> drop != null && drop.item != null && seen.add(drop.item.getItem()))
+                .filter(drop -> drop != null && drop.item != null && !drop.item.isEmpty())
                 .toList();
     }
 
     public static MobEntry create(Supplier<LivingEntity> entity, LightLevel lightLevel, int minExp, int maxExp, String[] biomes, LootDrop... drops) {
-        return new MobEntry(entity, lightLevel, new ExperienceRange(minExp, maxExp), distinctBiomes(biomes), distinctDrops(drops));
+        return new MobEntry(entity, lightLevel, new ExperienceRange(minExp, maxExp), distinctBiomes(biomes), validDrops(drops));
     }
 
     public static MobEntry create(Supplier<LivingEntity> entity, LightLevel lightLevel, String[] biomes, LootDrop... drops) {
-        return new MobEntry(entity, lightLevel, null, distinctBiomes(biomes), distinctDrops(drops));
+        return new MobEntry(entity, lightLevel, null, distinctBiomes(biomes), validDrops(drops));
     }
 
     public static MobEntry create(Supplier<LivingEntity> entity, LightLevel lightLevel, int exp, String[] biomes, LootDrop... drops) {
-        return new MobEntry(entity, lightLevel, new ExperienceRange(exp, exp), distinctBiomes(biomes), distinctDrops(drops));
+        return new MobEntry(entity, lightLevel, new ExperienceRange(exp, exp), distinctBiomes(biomes), validDrops(drops));
     }
 
     public static MobEntry create(Supplier<LivingEntity> entity, LightLevel lightLevel, int exp, LootDrop... drops) {
-        return new MobEntry(entity, lightLevel, new ExperienceRange(exp, exp), ANY_BIOMES, distinctDrops(drops));
+        return new MobEntry(entity, lightLevel, new ExperienceRange(exp, exp), ANY_BIOMES, validDrops(drops));
     }
 
     public static MobEntry create(Supplier<LivingEntity> entity, LightLevel lightLevel, int minExp, int maxExp, LootDrop... drops) {
-        return new MobEntry(entity, lightLevel, new ExperienceRange(minExp, maxExp), ANY_BIOMES, distinctDrops(drops));
+        return new MobEntry(entity, lightLevel, new ExperienceRange(minExp, maxExp), ANY_BIOMES, validDrops(drops));
     }
 
     public static MobEntry create(Supplier<LivingEntity> entity, LightLevel lightLevel, LootDrop... drops) {
-        return new MobEntry(entity, lightLevel, null, ANY_BIOMES, distinctDrops(drops));
+        return new MobEntry(entity, lightLevel, null, ANY_BIOMES, validDrops(drops));
     }
 
     public static MobEntry create(Supplier<LivingEntity> entity, LootDrop... drops) {
-        return new MobEntry(entity, null, null, ANY_BIOMES, distinctDrops(drops));
+        return new MobEntry(entity, null, null, ANY_BIOMES, validDrops(drops));
     }
 
     public static MobEntry create(Supplier<LivingEntity> entity, LootTable lootTable) {
@@ -122,7 +120,7 @@ public class MobEntry {
     }
 
     public void setDrops(Collection<LootDrop> drops) {
-        this.drops = distinctDrops(drops.stream());
+        this.drops = validDrops(drops.stream());
     }
 
     public LightLevel getLightLevel() {
