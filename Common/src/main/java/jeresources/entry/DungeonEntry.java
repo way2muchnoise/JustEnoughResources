@@ -29,6 +29,7 @@ import java.util.stream.Stream;
 public class DungeonEntry {
     private Set<LootDrop> drops;
     private String name;
+    private ItemStack container = ItemStack.EMPTY;
     private int maxStacks, minStacks;
 
     public DungeonEntry(String name, LootTable lootTable) {
@@ -59,6 +60,32 @@ public class DungeonEntry {
                     .map(entry -> lootTables.getLootTable(ResourceKey.create(Registries.LOOT_TABLE, entry.name)))
                     .forEach(table -> handleTable(table, lootTables, tmpMinStacks, tmpMaxStacks));
         }
+    }
+
+    /**
+     * Creates a dungeon entry with its actual source item.
+     * @param name the category name
+     * @param container the source item
+     * @param lootTable the loot table
+     */
+    public DungeonEntry(String name, ItemStack container, LootTable lootTable) {
+        this(name, lootTable);
+        setContainer(container);
+    }
+
+    /**
+     * Sets the source item for the entry.
+     * @param container the source item or an empty stack for unspecified sources
+     */
+    public void setContainer(ItemStack container) {
+        this.container = container.copy();
+    }
+
+    /**
+     * @return the source item, or an empty stack when unspecified
+     */
+    public ItemStack getContainer() {
+        return container.copy();
     }
 
     public boolean containsItem(ItemStack itemStack) {
