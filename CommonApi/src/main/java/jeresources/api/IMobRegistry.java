@@ -3,10 +3,15 @@ package jeresources.api;
 import jeresources.api.conditionals.LightLevel;
 import jeresources.api.drop.LootDrop;
 import jeresources.api.render.IMobRenderHook;
+import jeresources.api.render.IMobPreviewHook;
+import jeresources.api.render.MobSpawnInfo;
 import jeresources.api.render.IScissorHook;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.storage.loot.LootTable;
+
+import java.util.function.Function;
 
 /**
  * Use to register new {@link LivingEntity}s, {@link IMobRenderHook}s and {@link IScissorHook}s
@@ -68,4 +73,18 @@ public interface IMobRegistry {
      * @param renderHook the {@link IMobRenderHook} to be applied
      */
     void registerRenderHook(Class<? extends LivingEntity> entity, IMobRenderHook renderHook);
+
+    /**
+     * Registers a model preview hook for the given entity class and its subclasses.
+     * @param entity the entity class, or LivingEntity.class for all mob previews
+     * @param hook the preview hook called around the next renderer
+     */
+    void registerPreviewHook(Class<? extends LivingEntity> entity, IMobPreviewHook hook);
+
+    /**
+     * Registers an optional custom description of how an entity spawns.
+     * @param entity the registered entity type
+     * @param provider the provider of the current spawn information, or null from the provider for default information
+     */
+    void registerSpawnInfo(EntityType<?> entity, Function<LivingEntity, MobSpawnInfo> provider);
 }
