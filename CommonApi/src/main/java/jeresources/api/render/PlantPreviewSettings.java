@@ -12,14 +12,14 @@ import java.util.function.ToIntFunction;
  * @param tint the optional RGB tint calculated from the displayed item; item-only rendering uses the item's own model
  * @param renderer an optional renderer receiving the current animated block states
  */
-public record PlantPreview(SupportPosition supportPosition, @Nullable ToIntFunction<ItemStack> tint, @Nullable IPlantPreviewRenderer renderer) {
-    public static final PlantPreview DEFAULT = new PlantPreview(SupportPosition.BELOW, null, null);
+public record PlantPreviewSettings(SupportPosition supportPosition, @Nullable ToIntFunction<ItemStack> tint, @Nullable IPlantPreviewRenderer renderer) {
+    public static final PlantPreviewSettings DEFAULT = new PlantPreviewSettings(SupportPosition.BELOW, null, null);
 
-    public PlantPreview {
+    public PlantPreviewSettings {
         Objects.requireNonNull(supportPosition);
     }
 
-    public PlantPreview(SupportPosition supportPosition) {
+    public PlantPreviewSettings(SupportPosition supportPosition) {
         this(supportPosition, null, null);
     }
 

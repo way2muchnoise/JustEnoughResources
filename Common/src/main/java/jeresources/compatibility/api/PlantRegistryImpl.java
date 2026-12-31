@@ -3,7 +3,7 @@ package jeresources.compatibility.api;
 import com.mojang.datafixers.util.Pair;
 import jeresources.api.IPlantRegistry;
 import jeresources.api.drop.PlantDrop;
-import jeresources.api.render.PlantPreview;
+import jeresources.api.render.PlantPreviewSettings;
 import jeresources.entry.PlantEntry;
 import jeresources.registry.PlantRegistry;
 import jeresources.util.LogHelper;
@@ -203,7 +203,7 @@ public class PlantRegistryImpl implements IPlantRegistry {
     }
 
     @Override
-    public void registerPreview(ItemStack stack, BlockState plantState, Property<?> ageProperty, BlockState support, PlantPreview preview, PlantDrop... drops) {
+    public void registerPreview(ItemStack stack, BlockState plantState, Property<?> ageProperty, BlockState support, PlantPreviewSettings preview, PlantDrop... drops) {
         try {
             PlantEntry entry = new PlantEntry(stack.copy(), drops);
             entry.setPlantState(plantState);

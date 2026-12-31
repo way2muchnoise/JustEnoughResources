@@ -1,7 +1,7 @@
 package jeresources.api;
 
 import jeresources.api.drop.PlantDrop;
-import jeresources.api.render.PlantPreview;
+import jeresources.api.render.PlantPreviewSettings;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.BushBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -43,7 +43,7 @@ public interface IPlantRegistry {
      * @param preview the preview settings
      * @param drops the harvest entries
      */
-    default void registerPreview(ItemStack stack, BlockState plantState, Property<?> ageProperty, BlockState support, PlantPreview preview, PlantDrop... drops) {
+    default void registerPreview(ItemStack stack, BlockState plantState, Property<?> ageProperty, BlockState support, PlantPreviewSettings preview, PlantDrop... drops) {
         registerWithSoil(stack, plantState, ageProperty, support, drops);
     }
 

@@ -1,7 +1,7 @@
 package jeresources.jei.plant;
 
 import jeresources.api.render.IPlantPreviewRenderer;
-import jeresources.api.render.PlantPreview;
+import jeresources.api.render.PlantPreviewSettings;
 import jeresources.compatibility.CompatBase;
 import jeresources.entry.PlantEntry;
 import jeresources.util.PlantHelper;
@@ -18,11 +18,11 @@ import org.jetbrains.annotations.NotNull;
 public class PlantWrapper implements IRecipeCategoryExtension<PlantEntry> {
     @Override
     public void drawInfo(PlantEntry recipe, int recipeWidth, int recipeHeight, @NotNull GuiGraphicsExtractor guiGraphics, double mouseX, double mouseY) {
-        PlantPreview preview = recipe.getPreview();
+        PlantPreviewSettings preview = recipe.getPreview();
         ItemStack item = recipe.getPlantItemStack().copy();
         BlockState plant = getBlockState(recipe);
         BlockState support = getFarmland(recipe);
-        boolean hanging = preview.supportPosition() == PlantPreview.SupportPosition.ABOVE;
+        boolean hanging = preview.supportPosition() == PlantPreviewSettings.SupportPosition.ABOVE;
         int supportY = hanging ? 10 : 30;
         int plantY = hanging ? 30 : 12;
         Integer tint = preview.tint() == null ? null : preview.tint().applyAsInt(item);
