@@ -1,6 +1,7 @@
 package jeresources.entry;
 
 import jeresources.api.drop.PlantDrop;
+import jeresources.api.render.PlantPreview;
 import jeresources.util.MapKeys;
 import jeresources.util.PlantHelper;
 import net.minecraft.world.item.ItemStack;
@@ -23,6 +24,7 @@ public class PlantEntry {
     private BlockState soil = null;
     private BlockState plantState = null;
     private Property<?> ageProperty = null;
+    private PlantPreview preview = PlantPreview.DEFAULT;
 
     public static PlantEntry registerGrass() {
         List<PlantDrop> seeds = PlantHelper.getSeeds();
@@ -41,6 +43,21 @@ public class PlantEntry {
 
     public Property<?> getAgeProperty() {
         return ageProperty;
+    }
+
+    /**
+     * @return the presentation settings for this plant
+     */
+    public PlantPreview getPreview() {
+        return preview;
+    }
+
+    /**
+     * Sets the preview settings before the recipe is registered.
+     * @param preview the presentation settings
+     */
+    public void setPreview(PlantPreview preview) {
+        this.preview = preview;
     }
 
     public void setSoil(BlockState soil) {
