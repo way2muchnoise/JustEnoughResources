@@ -13,6 +13,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Map;
+import java.util.WeakHashMap;
+
 public class PlantWrapper implements IRecipeCategoryExtension<PlantEntry> {
     @Override
     public void drawInfo(PlantEntry recipe, int recipeWidth, int recipeHeight, @NotNull GuiGraphics guiGraphics, double mouseX, double mouseY) {
@@ -20,30 +23,43 @@ public class PlantWrapper implements IRecipeCategoryExtension<PlantEntry> {
         RenderHelper.renderBlock(guiGraphics, getBlockState(recipe), 30, 12, 10, 20F, 20F);
     }
 
-    private BlockState state;
-    private Property<?> ageProperty;
-    private long timer = -1;
     private static final int TICKS = 500; // .5s
+    private final Map<PlantEntry, PlantPreview> previews = new WeakHashMap<>();
+
+    private static class PlantPreview {
+        private BlockState state;
+        private final Property<?> ageProperty;
+        private long timer = -1;
+
+        private PlantPreview(BlockState state, Property<?> ageProperty) {
+            this.state = state;
+            this.ageProperty = ageProperty;
+        }
+    }
+
+    private static PlantPreview createPreview(PlantEntry recipe) {
+        BlockState state;
+        if (recipe.getPlantState() != null) state = recipe.getPlantState();
+        else if (recipe.getPlant() != null) state = PlantHelper.getPlant(recipe.getPlant(), CompatBase.getLevel(), BlockPos.ZERO);
+        else state = Block.byItem(recipe.getPlantItemStack().getItem()).defaultBlockState();
+
+        Property<?> ageProperty = recipe.getAgeProperty();
+        if (ageProperty == null || !state.hasProperty(ageProperty))
+            ageProperty = state.getProperties().stream().filter(property -> property.getName().equals("age")).findAny().orElse(null);
+        return new PlantPreview(state, ageProperty);
+    }
 
     private BlockState getBlockState(PlantEntry recipe) {
-        if (this.state == null) {
-            if (recipe.getPlantState() != null) this.state = recipe.getPlantState();
-            else if (recipe.getPlant() != null) this.state = PlantHelper.getPlant(recipe.getPlant(),CompatBase.getLevel(), BlockPos.ZERO);
-            else this.state = Block.byItem(recipe.getPlantItemStack().getItem()).defaultBlockState();
-
-            if (recipe.getAgeProperty() != null) this.ageProperty = recipe.getAgeProperty();
-            else this.state.getProperties().stream().filter(p -> p.getName().equals("age")).findAny().ifPresent(property -> this.ageProperty = property);
-        }
-
-        if (ageProperty != null) {
-            if (timer == -1) timer = System.currentTimeMillis() + TICKS;
-            else if (System.currentTimeMillis() > timer) {
-                this.state = this.state.cycle(ageProperty);
-                this.timer = System.currentTimeMillis() + TICKS;
+        PlantPreview preview = previews.computeIfAbsent(recipe, PlantWrapper::createPreview);
+        if (preview.ageProperty != null) {
+            long now = System.currentTimeMillis();
+            if (preview.timer == -1) preview.timer = now + TICKS;
+            else if (now > preview.timer) {
+                preview.state = preview.state.cycle(preview.ageProperty);
+                preview.timer = now + TICKS;
             }
         }
-
-        return state;
+        return preview.state;
     }
 
     private BlockState getFarmland(PlantEntry recipe) {
