@@ -54,9 +54,9 @@ public class DungeonCategory extends BlankJEIRecipeCategory<DungeonEntry> {
     public void setRecipe(@NotNull IRecipeLayoutBuilder builder, @NotNull DungeonEntry recipe, @NotNull IFocusGroup focuses) {
         ItemStack container = recipe.getContainer();
         if (container.isEmpty()) {
-            builder.addSlot(RecipeIngredientRole.RENDER_ONLY, 16, 9).addItemStack(new ItemStack(Items.CHEST));
+            builder.addSlot(RecipeIngredientRole.RENDER_ONLY, 16, 9).add(new ItemStack(Items.CHEST));
         } else {
-            builder.addSlot(RecipeIngredientRole.INPUT, 16, 9).addItemStack(container);
+            builder.addSlot(RecipeIngredientRole.INPUT, 16, 9).add(container);
         }
 
         int x = X_FIRST_ITEM;
