@@ -1,61 +1,110 @@
 package jeresources.jei.mob;
 
+import jeresources.api.render.IMobPreviewHook;
+import jeresources.api.render.MobSpawnInfo;
+import jeresources.compatibility.api.MobRegistryImpl;
 import jeresources.config.Settings;
 import jeresources.entry.MobEntry;
-import jeresources.util.CollectionHelper;
-import jeresources.util.Font;
 import jeresources.util.EntityPreviewRendering;
+import jeresources.util.Font;
 import jeresources.util.TranslationHelper;
+import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.recipe.category.extensions.IRecipeCategoryExtension;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.Collections;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 public class MobWrapper implements IRecipeCategoryExtension<MobEntry> {
+    private static final int TEXT_WIDTH = 160;
+
     @Override
     public void drawInfo(MobEntry recipe, int recipeWidth, int recipeHeight, @NotNull GuiGraphics guiGraphics, double mouseX, double mouseY) {
-        LivingEntity livingEntity = recipe.getEntity();
-        EntityPreviewRendering.render(guiGraphics, livingEntity, mouseX, mouseY);
+        drawInfo(recipe, Map.of(), guiGraphics, mouseX, mouseY);
+    }
 
-        String mobName = recipe.getMobName();
-        if (Settings.showDevData) {
-            String entityString = livingEntity.getStringUUID();
-            if (entityString != null) {
-                mobName += " (" + entityString + ")";
-            }
+    public void drawInfo(MobEntry recipe, IRecipeSlotsView slots, int recipeWidth, int recipeHeight, @NotNull GuiGraphics guiGraphics, double mouseX, double mouseY) {
+        Map<Integer, ItemStack> displayedDrops = new LinkedHashMap<>();
+        for (int index = 0; index < recipe.getDrops().size(); index++) {
+            int slot = index;
+            slots.findSlotByName(Integer.toString(index)).flatMap(view -> view.getDisplayedItemStack())
+                    .ifPresent(stack -> displayedDrops.put(slot, stack.copy()));
         }
-        Font.normal.print(guiGraphics, mobName, 7, 2);
+        drawInfo(recipe, displayedDrops, guiGraphics, mouseX, mouseY);
+    }
 
-        final String biomesLine;
-        if (recipe.hasMultipleBiomes())
-            biomesLine = TranslationHelper.translateAndFormat("jer.mob.biome");
-        else
-            biomesLine = recipe.getTranslatedBiomes()
-                .findFirst()
-                .map(firstBiome -> TranslationHelper.translateAndFormat("jer.mob.spawn") + " " + firstBiome)
-                .orElse("");
-        Font.normal.print(guiGraphics, biomesLine, 7, 12);
-
-        Font.normal.print(guiGraphics, recipe.getLightLevel().toString(), 7, 22);
-        Font.normal.print(guiGraphics, TranslationHelper.translateAndFormat("jer.mob.exp") + ": " + recipe.getExp(), 7, 32);
+    private void drawInfo(MobEntry recipe, Map<Integer, ItemStack> displayedDrops, GuiGraphics guiGraphics, double mouseX, double mouseY) {
+        LivingEntity entity = recipe.getEntity();
+        if (entity != null) {
+            IMobPreviewHook.Context context = new IMobPreviewHook.Context(guiGraphics, entity, displayedDrops, mouseX, mouseY);
+            MobRegistryImpl.renderPreview(context, () -> EntityPreviewRendering.render(guiGraphics, entity, mouseX, mouseY));
+        }
+        List<Component> lines = getLines(recipe);
+        for (int i = 0; i < lines.size(); i++)
+            Font.normal.print(guiGraphics, fit(lines.get(i).getString()), 7, 2 + i * 10);
     }
 
     @Override
     public @NotNull List<Component> getTooltipStrings(MobEntry recipe, double mouseX, double mouseY) {
-        if (recipe.hasMultipleBiomes() && isOnBiome(mouseX, mouseY))
-            return CollectionHelper.create(Component::literal, recipe.getTranslatedBiomes());
-        return Collections.emptyList();
+        return getInfoTooltip(recipe, mouseX, mouseY);
     }
 
-    private boolean isOnBiome(double mouseX, double mouseY) {
-        return 2 <= mouseX
-            && mouseX < 165
-            && 12 <= mouseY
-            && mouseY < 12 + 10;
+    private List<Component> getLines(MobEntry recipe) {
+        LivingEntity entity = recipe.getEntity();
+        String mobName = recipe.getMobName();
+        if (Settings.showDevData && entity != null) {
+            String entityString = entity.getStringUUID();
+            if (entityString != null) mobName += " (" + entityString + ")";
+        }
+
+        Optional<MobSpawnInfo> custom = MobRegistryImpl.getSpawnInfo(entity);
+        Component spawn;
+        if (custom.isPresent()) {
+            spawn = custom.get().summary();
+        } else if (recipe.hasMultipleBiomes()) {
+            spawn = Component.translatable("jer.mob.biome");
+        } else {
+            spawn = Component.literal(recipe.getTranslatedBiomes().findFirst()
+                    .map(firstBiome -> TranslationHelper.translateAndFormat("jer.mob.spawn") + " " + firstBiome)
+                    .orElse(""));
+        }
+
+        return List.of(Component.literal(mobName), spawn, Component.literal(recipe.getLightLevel().toString()),
+                Component.translatable("jer.mob.exp").append(": " + recipe.getExp()));
     }
 
+    private List<Component> getInfoTooltip(MobEntry recipe, double mouseX, double mouseY) {
+        if (mouseX < 7 || mouseX >= 7 + TEXT_WIDTH || mouseY < 2 || mouseY >= 42)
+            return List.of();
+
+        int lineIndex = (int) ((mouseY - 2) / 10);
+        Component line = getLines(recipe).get(lineIndex);
+        List<Component> tooltip = new ArrayList<>();
+        if (lineIndex == 1) {
+            Optional<MobSpawnInfo> custom = MobRegistryImpl.getSpawnInfo(recipe.getEntity());
+            if (custom.isPresent()) {
+                tooltip.add(custom.get().summary());
+                tooltip.addAll(custom.get().details());
+            }
+            if (recipe.hasMultipleBiomes())
+                recipe.getTranslatedBiomes().map(Component::literal).forEach(tooltip::add);
+        }
+        if (tooltip.isEmpty() && Font.normal.getStringWidth(line.getString()) > TEXT_WIDTH)
+            tooltip.add(line);
+
+        return tooltip;
+    }
+
+    private static String fit(String text) {
+        if (Font.normal.getStringWidth(text) <= TEXT_WIDTH) return text;
+        String suffix = "...";
+        return Font.getMCFont().plainSubstrByWidth(text, TEXT_WIDTH - Font.normal.getStringWidth(suffix)) + suffix;
+    }
 }

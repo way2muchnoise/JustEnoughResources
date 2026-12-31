@@ -9,6 +9,8 @@ import jeresources.reference.Resources;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.builder.IRecipeSlotBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
+import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
+import net.minecraft.client.gui.GuiGraphics;
 import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.RecipeType;
@@ -38,6 +40,11 @@ public class MobCategory extends BlankJEIRecipeCategory<MobEntry> {
     @Override
     public @NotNull RecipeType<MobEntry> getRecipeType() {
         return JEIConfig.MOB_TYPE;
+    }
+
+    @Override
+    public void draw(MobEntry recipe, @NotNull IRecipeSlotsView slots, @NotNull GuiGraphics guiGraphics, double mouseX, double mouseY) {
+        ((MobWrapper) recipeCategoryExtension).drawInfo(recipe, slots, getBackground().getWidth(), getBackground().getHeight(), guiGraphics, mouseX, mouseY);
     }
 
     @Override

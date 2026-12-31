@@ -4,6 +4,8 @@ import jeresources.api.IMobRegistry;
 import jeresources.api.conditionals.LightLevel;
 import jeresources.api.drop.LootDrop;
 import jeresources.api.render.IMobRenderHook;
+import jeresources.api.render.IMobPreviewHook;
+import jeresources.api.render.MobSpawnInfo;
 import jeresources.api.render.IScissorHook;
 import jeresources.entry.MobEntry;
 import jeresources.registry.MobRegistry;
@@ -11,6 +13,7 @@ import jeresources.util.LogHelper;
 import jeresources.util.LootTableHelper;
 import jeresources.util.ReflectionHelper;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.storage.loot.LootTable;
 
@@ -18,12 +21,18 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Objects;
+import java.util.function.Function;
 
 public class MobRegistryImpl implements IMobRegistry {
     private static Map<MobEntry, ResourceKey<LootTable>> rawRegisters = new HashMap<>();
     private static List<MobEntry> preppedRegisters = new ArrayList<>();
     private static Map<Class<? extends LivingEntity>, List<IMobRenderHook>> renderHooks = new HashMap<>();
     private static Map<String, List<IScissorHook>> scissorHooks = new HashMap<>();
+    private record PreviewRegistration(Class<? extends LivingEntity> entity, IMobPreviewHook hook) {}
+    private static final List<PreviewRegistration> previewHooks = new ArrayList<>();
+    private static final Map<EntityType<?>, Function<LivingEntity, MobSpawnInfo>> spawnInfo = new HashMap<>();
 
     protected MobRegistryImpl() {
 
@@ -165,6 +174,43 @@ public class MobRegistryImpl implements IMobRegistry {
         if (list == null) list = new ArrayList<>();
         list.add(renderHook);
         renderHooks.put(entity, list);
+    }
+
+    @Override
+    public void registerPreviewHook(Class<? extends LivingEntity> entity, IMobPreviewHook hook) {
+        previewHooks.add(new PreviewRegistration(Objects.requireNonNull(entity), Objects.requireNonNull(hook)));
+    }
+
+    @Override
+    public void registerSpawnInfo(EntityType<?> entity, Function<LivingEntity, MobSpawnInfo> provider) {
+        spawnInfo.put(Objects.requireNonNull(entity), Objects.requireNonNull(provider));
+    }
+
+    /**
+     * Applies preview hooks in registration order around the default renderer.
+     * @param context the current preview data
+     * @param renderDefault the default model renderer
+     */
+    public static void renderPreview(IMobPreviewHook.Context context, Runnable renderDefault) {
+        Runnable renderer = renderDefault;
+        for (int i = previewHooks.size() - 1; i >= 0; i--) {
+            PreviewRegistration registration = previewHooks.get(i);
+            if (registration.entity().isInstance(context.entity())) {
+                Runnable next = renderer;
+                renderer = () -> registration.hook().render(context, next);
+            }
+        }
+        renderer.run();
+    }
+
+    /**
+     * @param entity the preview entity
+     * @return the optional custom spawn information
+     */
+    public static Optional<MobSpawnInfo> getSpawnInfo(LivingEntity entity) {
+        if (entity == null) return Optional.empty();
+        Function<LivingEntity, MobSpawnInfo> provider = spawnInfo.get(entity.getType());
+        return provider == null ? Optional.empty() : Optional.ofNullable(provider.apply(entity));
     }
 
     @Override
