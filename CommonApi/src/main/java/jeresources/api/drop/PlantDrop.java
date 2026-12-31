@@ -1,6 +1,9 @@
 package jeresources.api.drop;
 
+import jeresources.api.conditionals.Conditional;
 import net.minecraft.world.item.ItemStack;
+
+import java.util.List;
 
 public class PlantDrop {
     private ItemStack drop;
@@ -8,9 +11,10 @@ public class PlantDrop {
     private int minDrop, maxDrop;
     private float chance;
     private DropKind dropKind;
+    private List<Conditional> conditions = List.of();
 
     public enum DropKind {
-        chance, weight, minMax
+        chance, weight, minMax, rangeChance
     }
 
     /**
@@ -51,6 +55,33 @@ public class PlantDrop {
         this.minDrop = minDrop;
         this.maxDrop = maxDrop;
         this.dropKind = DropKind.minMax;
+    }
+
+    /**
+     * Registers an independent harvest entry with both an amount and a probability.
+     * Multiple entries can describe a guaranteed drop and additional bonus drops of the same item.
+     * @param drop the exact item including its components
+     * @param minDrop the minimum amount when this entry succeeds
+     * @param maxDrop the maximum amount when this entry succeeds
+     * @param chance the probability of this entry from 0 to 1
+     * @param conditions conditions affecting this entry, such as Fortune
+     */
+    public PlantDrop(ItemStack drop, int minDrop, int maxDrop, float chance, Conditional... conditions) {
+        if (minDrop < 0 || maxDrop < minDrop || !Float.isFinite(chance) || chance < 0 || chance > 1)
+            throw new IllegalArgumentException("Invalid plant drop range or chance");
+        this.drop = drop.copy();
+        this.minDrop = minDrop;
+        this.maxDrop = maxDrop;
+        this.chance = chance;
+        this.conditions = List.of(conditions);
+        this.dropKind = DropKind.rangeChance;
+    }
+
+    /**
+     * @return the conditions associated with this harvest entry
+     */
+    public List<Conditional> getConditions() {
+        return conditions;
     }
 
     public ItemStack getDrop() {

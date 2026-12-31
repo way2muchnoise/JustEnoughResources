@@ -1,5 +1,6 @@
 package jeresources.jei.plant;
 
+import jeresources.api.conditionals.Conditional;
 import jeresources.api.drop.PlantDrop;
 import jeresources.entry.PlantEntry;
 import mezz.jei.api.gui.builder.ITooltipBuilder;
@@ -20,34 +21,43 @@ public class PlantTooltip implements IRecipeSlotRichTooltipCallback {
     public void onRichTooltip(IRecipeSlotView recipeSlotView, ITooltipBuilder tooltip) {
         if (recipeSlotView.isEmpty()) return; // Do nothing for an empty slot
         if (recipeSlotView.getRole() != RecipeIngredientRole.INPUT) {
-            tooltip.add(getChanceString((ItemStack) recipeSlotView.getDisplayedIngredient().get().getIngredient()));
+            recipeSlotView.getDisplayedItemStack().ifPresent(stack -> {
+                for (PlantDrop drop : entry.getDrops(stack)) {
+                    tooltip.add(getChanceString(drop));
+                    for (Conditional condition : drop.getConditions())
+                        tooltip.add(condition.toStringTextComponent());
+                }
+            });
         }
     }
 
     public float getChance(ItemStack itemStack) {
         PlantDrop drop = entry.getDrop(itemStack);
+        return drop == null ? 0 : getChance(drop);
+    }
+
+    private float getChance(PlantDrop drop) {
         return switch (drop.getDropKind()) {
-            case chance -> drop.getChance();
-            case weight -> (float) drop.getWeight() / entry.getTotalWeight();
+            case chance, rangeChance -> drop.getChance();
+            case weight -> entry.getTotalWeight() == 0 ? 0 : (float) drop.getWeight() / entry.getTotalWeight();
             case minMax -> Float.NaN;
-            default -> 0;
         };
     }
 
     public int[] getMinMax(ItemStack itemStack) {
         PlantDrop drop = entry.getDrop(itemStack);
-        return new int[]{drop.getMinDrop(), drop.getMaxDrop()};
+        return drop == null ? new int[]{0, 0} : new int[]{drop.getMinDrop(), drop.getMaxDrop()};
     }
 
-    private Component getChanceString(ItemStack itemStack) {
-        float chance = getChance(itemStack);
-        String toPrint;
-        if (Float.isNaN(chance)) {
-            int[] minMax = this.getMinMax(itemStack);
-            toPrint = minMax[0] + (minMax[0] == minMax[1] ? "" : " - " + minMax[1]);
-        } else {
-            toPrint = String.format("%2.2f", chance * 100).replace(",", ".") + "%";
+    private Component getChanceString(PlantDrop drop) {
+        float chance = getChance(drop);
+        String amount = drop.getMinDrop() + (drop.getMinDrop() == drop.getMaxDrop() ? "" : " - " + drop.getMaxDrop());
+        if (drop.getDropKind() == PlantDrop.DropKind.rangeChance) {
+            String probability = String.format("%2.2f", chance * 100).replace(",", ".") + "%";
+            return Component.literal(chance >= 1 ? amount : amount + " (" + probability + ")");
         }
-        return Component.literal(toPrint);
+        if (Float.isNaN(chance))
+            return Component.literal(amount);
+        return Component.literal(String.format("%2.2f", chance * 100).replace(",", ".") + "%");
     }
 }
