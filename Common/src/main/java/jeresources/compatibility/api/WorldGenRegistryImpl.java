@@ -8,6 +8,7 @@ import jeresources.api.restrictions.Restriction;
 import jeresources.entry.WorldGenEntry;
 import jeresources.registry.WorldGenRegistry;
 import jeresources.util.LogHelper;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
 
@@ -88,6 +89,17 @@ public class WorldGenRegistryImpl implements IWorldGenRegistry {
     public void register(@NotNull ItemStack block, @NotNull ItemStack deepSlateBlock, DistributionBase distribution, Restriction restriction, boolean silktouch, LootDrop... drops) {
         try {
             registers.add(new WorldGenEntry(block, deepSlateBlock, distribution, restriction, silktouch, drops));
+        } catch (Exception e) {
+            LogHelper.info("Error during worldgen registry for %s", block.toString());
+        }
+    }
+
+    @Override
+    public void registerWithGraphTooltip(@NotNull ItemStack block, @NotNull ItemStack deepSlateBlock, DistributionBase distribution, Restriction restriction, boolean silktouch, List<Component> graphTooltip, LootDrop... drops) {
+        try {
+            WorldGenEntry entry = new WorldGenEntry(block, deepSlateBlock, distribution, restriction, silktouch, drops);
+            entry.addGraphTooltip(graphTooltip);
+            registers.add(entry);
         } catch (Exception e) {
             LogHelper.info("Error during worldgen registry for %s", block.toString());
         }

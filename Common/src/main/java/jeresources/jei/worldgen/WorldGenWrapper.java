@@ -105,6 +105,7 @@ public class WorldGenWrapper implements IRecipeCategoryExtension<WorldGenEntry> 
             float chance = chances[index] * 100;
             String percent = chance > 0.01f || chance == 0 ? String.format(" (%.2f%%)", chance) : " <0.01%";
             tooltip.add(Component.literal("Y: " + yValue + percent));
+            tooltip.addAll(recipe.getGraphTooltip());
         }
     }
 

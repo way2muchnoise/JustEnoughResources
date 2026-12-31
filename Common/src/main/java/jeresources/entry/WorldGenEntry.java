@@ -7,12 +7,14 @@ import jeresources.api.render.ColorHelper;
 import jeresources.api.restrictions.Restriction;
 import jeresources.util.MapKeys;
 import net.minecraft.world.item.Item;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.*;
 
 public class WorldGenEntry {
     private float[] chances;
+    private final List<Component> graphTooltip = new ArrayList<>();
     private boolean silktouch;
     private ItemStack block;
 
@@ -195,7 +197,25 @@ public class WorldGenEntry {
         return restriction;
     }
 
+    /**
+     * Adds descriptive lines to the graph tooltip, preserving their order.
+     * @param lines additional tooltip lines
+     */
+    public void addGraphTooltip(List<Component> lines) {
+        for (Component line : lines) {
+            if (!graphTooltip.contains(line)) graphTooltip.add(line.copy());
+        }
+    }
+
+    /**
+     * @return the additional graph tooltip lines
+     */
+    public List<Component> getGraphTooltip() {
+        return graphTooltip.stream().map(line -> (Component) line.copy()).toList();
+    }
+
     public void merge(WorldGenEntry entry) {
+        addGraphTooltip(entry.graphTooltip);
         entry.drops.values().forEach(this::addDrops);
         this.distribution = DistributionHelpers.addDistribution(this.distribution, entry.distribution);
         calcChances();

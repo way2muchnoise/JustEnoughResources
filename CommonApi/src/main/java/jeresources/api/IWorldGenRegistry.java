@@ -3,8 +3,11 @@ package jeresources.api;
 import jeresources.api.distributions.DistributionBase;
 import jeresources.api.drop.LootDrop;
 import jeresources.api.restrictions.Restriction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.NotNull;
+
+import java.util.List;
 
 /**
  * Use to register world generation and block drops
@@ -29,6 +32,20 @@ public interface IWorldGenRegistry {
     void register(@NotNull ItemStack block, DistributionBase distribution, boolean silktouch, LootDrop... drops);
     void register(@NotNull ItemStack block, @NotNull ItemStack deepSlateBlock, DistributionBase distribution, LootDrop... drops);
     void register(@NotNull ItemStack block, DistributionBase distribution, LootDrop... drops);
+
+    /**
+     * Registers a distribution with additional graph tooltip lines, such as a sampling method.
+     * @param block the main block
+     * @param deepSlateBlock the alternate block, or an empty stack
+     * @param distribution the per-level distribution
+     * @param restriction the dimension and biome restrictions
+     * @param silktouch whether silk touch is required
+     * @param graphTooltip the additional graph tooltip lines
+     * @param drops the possible drops
+     */
+    default void registerWithGraphTooltip(@NotNull ItemStack block, @NotNull ItemStack deepSlateBlock, DistributionBase distribution, Restriction restriction, boolean silktouch, List<Component> graphTooltip, LootDrop... drops) {
+        register(block, deepSlateBlock, distribution, restriction, silktouch, drops);
+    }
 
     /**
      * Register extra drops to existing blocks
