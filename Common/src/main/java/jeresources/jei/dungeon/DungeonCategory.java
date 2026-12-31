@@ -12,6 +12,8 @@ import mezz.jei.api.recipe.IFocusGroup;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.RecipeType;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.jetbrains.annotations.NotNull;
 
 
@@ -51,13 +53,20 @@ public class DungeonCategory extends BlankJEIRecipeCategory<DungeonEntry> {
 
     @Override
     public void setRecipe(@NotNull IRecipeLayoutBuilder builder, @NotNull DungeonEntry recipe, @NotNull IFocusGroup focuses) {
+        ItemStack container = recipe.getContainer();
+        if (container.isEmpty()) {
+            builder.addSlot(RecipeIngredientRole.RENDER_ONLY, 16, 9).addItemStack(new ItemStack(Items.CHEST));
+        } else {
+            builder.addSlot(RecipeIngredientRole.INPUT, 16, 9).addItemStack(container);
+        }
+
         int x = X_FIRST_ITEM;
         int y = Y_FIRST_ITEM;
-        int slots = Math.min(recipe.amountOfItems(focuses.getFocuses(VanillaTypes.ITEM_STACK).findFirst().orElse(null)), ITEMS_PER_PAGE);
+        int slots = Math.min(recipe.amountOfItems(focuses.getFocuses(VanillaTypes.ITEM_STACK, RecipeIngredientRole.OUTPUT).findFirst().orElse(null)), ITEMS_PER_PAGE);
         for (int i = 0; i < slots; i++) {
             builder.addSlot(RecipeIngredientRole.OUTPUT, x, y)
                 .addTooltipCallback(new DungeonTooltip(recipe))
-                .addItemStacks(recipe.getItems(focuses.getFocuses(VanillaTypes.ITEM_STACK).findFirst().orElse(null), i, slots));
+                .addItemStacks(recipe.getItems(focuses.getFocuses(VanillaTypes.ITEM_STACK, RecipeIngredientRole.OUTPUT).findFirst().orElse(null), i, slots));
             x += SPACING_X;
 
             if (x >= X_FIRST_ITEM + SPACING_X * Settings.ITEMS_PER_ROW * 2) {
@@ -65,6 +74,5 @@ public class DungeonCategory extends BlankJEIRecipeCategory<DungeonEntry> {
                 y += SPACING_Y;
             }
         }
-        ((DungeonWrapper)recipeCategoryExtension).resetLid();
     }
 }
