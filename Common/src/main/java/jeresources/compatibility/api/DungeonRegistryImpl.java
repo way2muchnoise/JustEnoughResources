@@ -21,7 +21,8 @@ public class DungeonRegistryImpl implements IDungeonRegistry {
     private static List<Pair<String, String>> categoryMapping = new LinkedList<>();
     private record ContainerRegistration(ItemStack container, ResourceKey<LootTable> table) {}
     private static Map<String, ContainerRegistration> rawRegisters = new HashMap<>();
-    private static List<DungeonEntry> preppedRegisters = new LinkedList<>();
+    private record DirectRegistration(String category, ItemStack container, LootTable table) {}
+    private static List<DirectRegistration> directRegisters = new LinkedList<>();
 
     protected DungeonRegistryImpl() {
 
@@ -39,11 +40,7 @@ public class DungeonRegistryImpl implements IDungeonRegistry {
 
     @Override
     public void registerChest(@NotNull String category, @NotNull LootTable lootTable) {
-        try {
-            preppedRegisters.add(new DungeonEntry(category, lootTable));
-        } catch (Exception e) {
-            LogHelper.debug("Bad dungeon chest registry for category %s", category);
-        }
+        registerContainer(category, ItemStack.EMPTY, lootTable);
     }
 
     @Override
@@ -53,16 +50,18 @@ public class DungeonRegistryImpl implements IDungeonRegistry {
 
     @Override
     public void registerContainer(@NotNull String category, @NotNull ItemStack container, @NotNull LootTable lootTable) {
-        try {
-            preppedRegisters.add(new DungeonEntry(category, container, lootTable));
-        } catch (Exception e) {
-            LogHelper.debug("Bad dungeon chest registry for category %s", category);
-        }
+        directRegisters.add(new DirectRegistration(category, container.copy(), lootTable));
     }
 
     protected static void commit() {
         categoryMapping.forEach(t -> DungeonRegistry.addCategoryMapping(t.getFirst(), t.getSecond()));
-        preppedRegisters.forEach(entry -> DungeonRegistry.getInstance().registerDungeonEntry(entry));
+        directRegisters.forEach(registration -> {
+            try {
+                DungeonRegistry.getInstance().registerDungeonEntry(new DungeonEntry(registration.category(), registration.container(), registration.table()));
+            } catch (Exception e) {
+                LogHelper.debug("Bad dungeon chest registry for category %s", registration.category());
+            }
+        });
         LootTableFetcher lootTableFetcher = LootTableHelper.getLootTableFetcher();
         rawRegisters.entrySet().stream()
             .map(entry -> {
