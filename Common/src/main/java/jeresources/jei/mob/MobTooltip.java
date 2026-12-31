@@ -22,16 +22,17 @@ public class MobTooltip implements IRecipeSlotRichTooltipCallback {
         if (recipeSlotView.isEmpty()) return; // Do nothing for an empty slot
         LootDrop lootDrop = this.entry.getDrops().get(Integer.parseInt(recipeSlotView.getSlotName().orElse("0")));
         tooltip.add(lootDrop.toStringTextComponent());
-        List<Component> list = getToolTip((ItemStack) recipeSlotView.getDisplayedIngredient().get().getIngredient());
-        if (list != null)
-            tooltip.addAll(list);
+        recipeSlotView.getDisplayedItemStack().ifPresent(stack -> {
+            boolean smelted = lootDrop.canBeCooked() && ItemStack.isSameItemSameComponents(stack, lootDrop.smeltedItem);
+            tooltip.addAll(lootDrop.getTooltipText(smelted));
+        });
     }
 
     public List<Component> getToolTip(ItemStack stack) {
         for (LootDrop item : this.entry.getDrops()) {
-            if (stack.is(item.item.getItem()))
+            if (ItemStack.isSameItemSameComponents(stack, item.item))
                 return item.getTooltipText();
-            if (item.canBeCooked() && stack.is(item.smeltedItem.getItem()))
+            if (item.canBeCooked() && ItemStack.isSameItemSameComponents(stack, item.smeltedItem))
                 return item.getTooltipText(true);
         }
         return null;
