@@ -11,12 +11,14 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.RenderShape;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
 import org.joml.Quaternionf;
@@ -99,6 +101,21 @@ public class RenderHelper {
     }
 
     public static void renderBlock(GuiGraphics guiGraphics, BlockState block, float x, float y, float z, float rotate, float scale) {
+        renderBlock(guiGraphics, block, x, y, z, rotate, scale, null);
+    }
+
+    /**
+     * Renders a block model with an optional explicit RGB tint on its tinted quads.
+     * @param guiGraphics the graphics context
+     * @param block the block state
+     * @param x the horizontal position
+     * @param y the vertical position
+     * @param z the depth
+     * @param rotate the model rotation
+     * @param scale the model scale
+     * @param tint the RGB tint or null for the block's normal colors
+     */
+    public static void renderBlock(GuiGraphics guiGraphics, BlockState block, float x, float y, float z, float rotate, float scale, Integer tint) {
         Minecraft mc = Minecraft.getInstance();
         guiGraphics.pose().pushPose();
         guiGraphics.pose().translate(x, y, z);
@@ -116,7 +133,14 @@ public class RenderHelper {
         RenderSystem.setShader(GameRenderer::getPositionTexShader);
         RenderSystem.setShaderTexture(0, InventoryMenu.BLOCK_ATLAS);
         MultiBufferSource.BufferSource bufferSource = mc.renderBuffers().bufferSource();
-        mc.getBlockRenderer().renderSingleBlock(block, guiGraphics.pose(), bufferSource, 15728880, OverlayTexture.NO_OVERLAY);
+        if (tint != null && block.getRenderShape() == RenderShape.MODEL) {
+            float red = (tint >> 16 & 255) / 255.0F;
+            float green = (tint >> 8 & 255) / 255.0F;
+            float blue = (tint & 255) / 255.0F;
+            mc.getBlockRenderer().getModelRenderer().renderModel(guiGraphics.pose().last(), bufferSource.getBuffer(ItemBlockRenderTypes.getRenderType(block, false)), block, mc.getBlockRenderer().getBlockModel(block), red, green, blue, 15728880, OverlayTexture.NO_OVERLAY);
+        } else {
+            mc.getBlockRenderer().renderSingleBlock(block, guiGraphics.pose(), bufferSource, 15728880, OverlayTexture.NO_OVERLAY);
+        }
         bufferSource.endBatch();
         guiGraphics.pose().popPose();
 
