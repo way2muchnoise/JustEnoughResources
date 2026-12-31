@@ -1,7 +1,6 @@
 package jeresources.entry;
 
 import jeresources.api.drop.PlantDrop;
-import jeresources.util.MapKeys;
 import jeresources.util.PlantHelper;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
@@ -10,16 +9,14 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 
 public class PlantEntry {
     private VegetationBlock plant;
     private ItemStack plantStack;
-    private Map<String, PlantDrop> drops = new LinkedHashMap<>();
+    private final List<PlantDrop> drops = new ArrayList<>();
     private int totalWeight = 0;
+    private int weightMultiplier = 1;
     private BlockState soil = null;
     private BlockState plantState = null;
     private Property<?> ageProperty = null;
@@ -27,7 +24,8 @@ public class PlantEntry {
     public static PlantEntry registerGrass() {
         List<PlantDrop> seeds = PlantHelper.getSeeds();
         PlantEntry grass = new PlantEntry(new ItemStack(Blocks.TALL_GRASS, 1), seeds.toArray(new PlantDrop[seeds.size()]));
-        grass.totalWeight *= 8;
+        grass.weightMultiplier = 8;
+        grass.totalWeight *= grass.weightMultiplier;
         return grass;
     }
 
@@ -59,9 +57,7 @@ public class PlantEntry {
         this.plantStack = itemStack;
         this.plant = plant;
         for (PlantDrop entry : drops) {
-            this.totalWeight += entry.getWeight();
-            String key = MapKeys.getKey(entry.getDrop());
-            if (key != null) this.drops.put(key, entry);
+            add(entry);
         }
     }
 
@@ -74,9 +70,18 @@ public class PlantEntry {
     }
 
     public void add(PlantDrop entry) {
-        String key = MapKeys.getKey(entry.getDrop());
-        if (!this.drops.containsKey(key)) return;
-        this.drops.put(key, new PlantDrop(entry.getDrop(), (this.totalWeight + entry.getWeight())));
+        if (entry == null || entry.getDrop() == null || entry.getDrop().isEmpty()) return;
+        if (entry.getDropKind() == PlantDrop.DropKind.weight) {
+            totalWeight += entry.getWeight() * weightMultiplier;
+            for (int i = 0; i < drops.size(); i++) {
+                PlantDrop existing = drops.get(i);
+                if (existing.getDropKind() == PlantDrop.DropKind.weight && ItemStack.isSameItemSameComponents(existing.getDrop(), entry.getDrop())) {
+                    drops.set(i, new PlantDrop(existing.getDrop(), existing.getWeight() + entry.getWeight()));
+                    return;
+                }
+            }
+        }
+        drops.add(entry);
     }
 
     public VegetationBlock getPlant() {
@@ -88,15 +93,29 @@ public class PlantEntry {
     }
 
     public List<PlantDrop> getDrops() {
-        return new ArrayList<>(this.drops.values());
+        return new ArrayList<>(drops);
     }
 
     public List<ItemStack> getLootDropStacks() {
-        return getDrops().stream().map(PlantDrop::getDrop).collect(Collectors.toList());
+        List<ItemStack> stacks = new ArrayList<>();
+        for (PlantDrop drop : drops) {
+            ItemStack stack = drop.getDrop();
+            if (stacks.stream().noneMatch(existing -> ItemStack.isSameItemSameComponents(existing, stack)))
+                stacks.add(stack);
+        }
+        return stacks;
+    }
+
+    /**
+     * @param itemStack an exact displayed item
+     * @return all independent harvest entries associated with that item
+     */
+    public List<PlantDrop> getDrops(ItemStack itemStack) {
+        return drops.stream().filter(drop -> ItemStack.isSameItemSameComponents(drop.getDrop(), itemStack)).toList();
     }
 
     public PlantDrop getDrop(ItemStack itemStack) {
-        return this.drops.get(MapKeys.getKey(itemStack));
+        return getDrops(itemStack).stream().findFirst().orElse(null);
     }
 
     public int getTotalWeight() {
